@@ -30,6 +30,11 @@ stamps/
 
 Whenever the user says *"I've added new files"* (or similar), execute this exact end-to-end pipeline:
 
+### Step 0 — Ensure Python & Image Dependencies Are Installed
+- Verify `python` (Python 3) is available; if missing, help install it (e.g., `winget install Python.Python.3.12` on Windows, `brew install python` on macOS, or the system package manager on Linux).
+- Verify `PIL` (`pillow`) and `numpy` are importable; if missing, run `pip install pillow numpy`.
+- *(Note: If a new user asks to "clear out the sample stamps" to start fresh, delete the contents of `images/` and reset `data/catalog.json` to `{"collection_title": "My Stamp Collection", "albums": [], "stamps": []}`.)*
+
 ### Step 1 — Detect Unindexed Scans & Generate Coordinate Grids
 Run:
 ```bash
