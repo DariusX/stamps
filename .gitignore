@@ -1,0 +1,8 @@
+# Keep full-resolution archival scans local; publish web-optimized images/ instead
+rawimages/
+
+# OS & Python artifacts
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

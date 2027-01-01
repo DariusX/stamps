@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stamp Collection Catalog</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">✦</div>
+        <div>
+          <h1 id="collection-title">Stamp Collection Catalog</h1>
+          <p class="subtitle">Personal Philatelic Archive &amp; Explorer</p>
+        </div>
+      </div>
+      <div class="stats-bar" id="stats-bar" aria-label="Collection summary">
+        <div class="stat">
+          <span class="stat-value" id="stat-count">–</span>
+          <span class="stat-label">Stamps</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value" id="stat-years">–</span>
+          <span class="stat-label">Years</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value" id="stat-countries">–</span>
+          <span class="stat-label">Countries</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value" id="stat-value">–</span>
+          <span class="stat-label">Est. Value</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="controls" aria-label="Search and filters">
+      <div class="search-row">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <line x1="20" y1="20" x2="16.2" y2="16.2" />
+          </svg>
+          <input
+            type="search"
+            id="search-input"
+            placeholder="Search by title, country, series, Scott/SG #, design, postmark, or tag..."
+            autocomplete="off"
+          />
+        </div>
+
+        <button id="surprise-btn" class="btn-surprise" title="Open a random stamp from your collection">
+          <span aria-hidden="true">✦</span> Surprise Me!
+        </button>
+
+        <div class="view-switcher" role="tablist" aria-label="View mode">
+          <button class="view-btn active" data-view="grid" role="tab" aria-selected="true" title="Gallery grid view">
+            Grid
+          </button>
+          <button class="view-btn" data-view="table" role="tab" aria-selected="false" title="Catalog table view">
+            Table
+          </button>
+          <button class="view-btn" data-view="album" role="tab" aria-selected="false" title="Interactive album page view">
+            Album Page
+          </button>
+        </div>
+      </div>
+
+      <div class="filter-row">
+        <label class="filter-group">
+          <span>Album</span>
+          <select id="filter-album"><option value="">All Albums</option></select>
+        </label>
+        <label class="filter-group">
+          <span>Country</span>
+          <select id="filter-country"><option value="">All Countries</option></select>
+        </label>
+        <label class="filter-group">
+          <span>Tag</span>
+          <select id="filter-tag"><option value="">All Tags</option></select>
+        </label>
+        <label class="filter-group">
+          <span>Sort</span>
+          <select id="sort-select">
+            <option value="order">Album Order</option>
+            <option value="year-asc">Year (Oldest First)</option>
+            <option value="year-desc">Year (Newest First)</option>
+            <option value="value-desc">Est. Value (High → Low)</option>
+            <option value="value-asc">Est. Value (Low → High)</option>
+            <option value="title">Title (A → Z)</option>
+          </select>
+        </label>
+        <button id="reset-filters" class="btn-ghost" hidden>Reset filters</button>
+      </div>
+
+      <div class="results-meta">
+        <span id="results-count">Loading catalog...</span>
+      </div>
+    </section>
+
+    <section id="view-grid" class="stamp-grid" aria-live="polite"></section>
+
+    <section id="view-table" class="table-wrap" hidden aria-live="polite">
+      <table class="catalog-table">
+        <thead>
+          <tr>
+            <th>Stamp</th>
+            <th>Year</th>
+            <th>Country</th>
+            <th>Denom.</th>
+            <th>Title &amp; Series</th>
+            <th>Catalog #</th>
+            <th>Condition</th>
+            <th>Est. Value</th>
+          </tr>
+        </thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </section>
+
+    <section id="view-album" class="album-view" hidden aria-live="polite">
+      <div class="album-toolbar">
+        <div class="album-nav">
+          <button id="album-prev-page" class="icon-btn" title="Previous page" aria-label="Previous page">←</button>
+          <select id="album-page-select" class="album-page-select" aria-label="Select album page"></select>
+          <button id="album-next-page" class="icon-btn" title="Next page" aria-label="Next page">→</button>
+          <span class="muted" id="album-page-hint">Hover or click any highlighted stamp to inspect.</span>
+        </div>
+        <label class="toggle-overlay">
+          <input type="checkbox" id="toggle-boxes" checked />
+          <span>Show stamp outlines</span>
+        </label>
+      </div>
+      <div class="album-stage-wrap">
+        <div class="album-stage" id="album-stage">
+          <img id="album-page-img" src="" alt="Album page scan" />
+          <div class="album-hotspots" id="album-hotspots"></div>
+        </div>
+      </div>
+    </section>
+
+    <div id="empty-state" class="empty-state" hidden>
+      <p>No stamps match your current search or filters.</p>
+      <button id="empty-reset" class="btn-primary">Show all stamps</button>
+    </div>
+  </main>
+
+  <!-- Stamp Detail Modal -->
+  <div id="stamp-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-breadcrumb" id="modal-breadcrumb"></div>
+        <div class="modal-actions">
+          <button id="modal-random" class="btn-surprise btn-surprise-sm" title="Show another random stamp (R)">
+            <span aria-hidden="true">✦</span> Another Random
+          </button>
+          <button id="modal-prev" class="icon-btn" title="Previous stamp (Left arrow)" aria-label="Previous stamp">←</button>
+          <button id="modal-next" class="icon-btn" title="Next stamp (Right arrow)" aria-label="Next stamp">→</button>
+          <button id="modal-close" class="icon-btn" title="Close (Esc)" aria-label="Close">✕</button>
+        </div>
+      </div>
+
+      <div class="modal-body">
+        <div class="modal-media">
+          <div class="stamp-frame">
+            <img id="modal-img" src="" alt="" />
+          </div>
+          <div class="media-caption">
+            <span id="modal-position"></span>
+            <button id="modal-show-on-page" class="link-btn">View on album page →</button>
+          </div>
+        </div>
+
+        <div class="modal-details">
+          <div class="detail-eyebrow" id="modal-eyebrow"></div>
+          <h2 id="modal-title"></h2>
+          <p class="detail-series" id="modal-series"></p>
+
+          <div class="detail-chips" id="modal-chips"></div>
+
+          <dl class="detail-specs" id="modal-specs"></dl>
+
+          <div class="detail-block">
+            <h3>Design &amp; Historical Notes</h3>
+            <p id="modal-design"></p>
+          </div>
+
+          <div class="detail-block">
+            <h3>Condition &amp; Postmark</h3>
+            <p id="modal-condition-notes"></p>
+          </div>
+
+          <div class="detail-tags" id="modal-tags"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Data source: <code>data/catalog.json</code></span>
+      <span>Tip: Add new pages to <code>data/catalog.json</code> and run <code>python scripts/crop_stamps.py</code></span>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
