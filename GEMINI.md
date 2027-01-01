@@ -9,7 +9,7 @@ This repository is a static, GitHub Pages–hosted philatelic catalog (`index.ht
 ```text
 stamps/
 ├── GEMINI.md                  # This file — full context & workflow instructions
-├── index.html                 # Static web app (Grid, Table, Album Page, Detail Modal, Surprise Me!)
+├── index.html                 # Static web app (Grid, Table, Detail Modal, Direct Link, Surprise Me!)
 ├── styles.css                 # Styling
 ├── app.js                     # Client-side search, filters, shuffle-bag randomizer, Wikipedia linker
 ├── data/
@@ -17,10 +17,9 @@ stamps/
 ├── scripts/
 │   ├── find_new_pages.py      # Finds unindexed scans in rawimages/ and builds coordinate grids
 │   ├── merge_stamps.py        # Merges parsed batches into catalog.json with duplicate detection
-│   └── crop_stamps.py         # Crops stamps (<=800px) & compresses album pages (<=1600px) for web
+│   └── crop_stamps.py         # Crops & auto-straightens stamps (<=800px) for web
 ├── rawimages/<Album>/         # High-res archival scans (GITIGNORED — kept local only)
 ├── images/<Album>/            # Web-optimized cropped stamp images (committed for GitHub Pages)
-├── images/pages/<Album>/      # Web-optimized full album pages (committed for GitHub Pages)
 ├── .gitignore                 # Ignores rawimages/, __pycache__/, OS clutter
 └── .nojekyll                  # Disables Jekyll on GitHub Pages
 ```
@@ -67,8 +66,7 @@ Run:
 ```bash
 python scripts/crop_stamps.py
 ```
-- Generates compressed web-ready album pages under `images/pages/<Album>/` (max 1600px, JPEG quality 82, `optimize=True`) and sets `web_image` on every page in `data/catalog.json`.
-- Generates cropped, upright, web-ready stamp images under `images/<Album>/` (max 800px, JPEG quality 85, `optimize=True`).
+- Generates cropped, upright, **auto-straightened** (fine deskew up to ±12° with padded source margins so no black corner wedges appear), web-ready stamp images under `images/<Album>/` (max 800px, JPEG quality 85, `optimize=True`) and bumps `asset_version` in `data/catalog.json` for cache-busting. You can optionally set `"deskew": false` or `"deskew": <degrees>` on any individual stamp in `data/catalog.json` to override.
 - Leaves `rawimages/` completely untouched locally.
 
 ### Step 5 — Verify Everything
@@ -144,6 +142,6 @@ python scripts/crop_stamps.py
 
 ## Web App Features (`index.html`, `styles.css`, `app.js`)
 - **Zero-dependency static site:** Preview locally with `python -m http.server 8000` (open `http://localhost:8000`).
-- **Views:** Gallery Grid, Compact Table, and Multi-Page Interactive Album View (clickable stamp outlines that highlight and open the detail modal; supports `additional_copies` hotspots).
+- **Views:** Gallery Grid and Compact Table, plus a rich Detail Modal with direct-link icon (`?stamp=<id>` opens in a new tab).
 - **Discovery:** Full-text search, Album / Country / Tag filters, sorting, **✦ Surprise Me!** non-repeating shuffle-bag randomizer (toolbar + `R` key in modal), and 1–2 inline Wikipedia links in each stamp's *Design & Historical Notes*.
 - **Quantities:** Stamps with `count > 1` display a `×N` badge on cards/table rows, a `Qty: N` chip in the modal, and multiply into the header's total copies & estimated value stats.

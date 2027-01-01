@@ -9,7 +9,6 @@ const state = {
   sort: "order",
   activeModalIndex: -1,
   activeModalStampId: null,
-  activePageIndex: 0,
   randomBag: [],
 };
 
@@ -30,13 +29,6 @@ const els = {
   viewGrid: document.getElementById("view-grid"),
   viewTable: document.getElementById("view-table"),
   tableBody: document.getElementById("table-body"),
-  viewAlbum: document.getElementById("view-album"),
-  albumPrevPage: document.getElementById("album-prev-page"),
-  albumNextPage: document.getElementById("album-next-page"),
-  albumPageSelect: document.getElementById("album-page-select"),
-  albumPageImg: document.getElementById("album-page-img"),
-  albumHotspots: document.getElementById("album-hotspots"),
-  toggleBoxes: document.getElementById("toggle-boxes"),
   emptyState: document.getElementById("empty-state"),
   viewButtons: document.querySelectorAll(".view-btn"),
   // Modal
@@ -44,7 +36,6 @@ const els = {
   modalBreadcrumb: document.getElementById("modal-breadcrumb"),
   modalImg: document.getElementById("modal-img"),
   modalPosition: document.getElementById("modal-position"),
-  modalShowOnPage: document.getElementById("modal-show-on-page"),
   modalEyebrow: document.getElementById("modal-eyebrow"),
   modalTitle: document.getElementById("modal-title"),
   modalSeries: document.getElementById("modal-series"),
@@ -85,6 +76,12 @@ function escapeHtml(str) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function assetUrl(path) {
+  if (!path) return "";
+  const v = state.catalog?.asset_version;
+  return v ? `${path}?v=${encodeURIComponent(v)}` : path;
 }
 
 function escapeRegExp(str) {
@@ -215,15 +212,13 @@ function applyFilters() {
 
 function renderCurrentView() {
   const isEmpty = state.filtered.length === 0;
-  els.emptyState.hidden = !isEmpty || state.view === "album";
+  els.emptyState.hidden = !isEmpty;
 
   els.viewGrid.hidden = state.view !== "grid" || isEmpty;
   els.viewTable.hidden = state.view !== "table" || isEmpty;
-  els.viewAlbum.hidden = state.view !== "album";
 
   if (state.view === "grid" && !isEmpty) renderGrid();
   if (state.view === "table" && !isEmpty) renderTable();
-  if (state.view === "album") renderAlbumPage();
 }
 
 function renderGrid() {
@@ -234,7 +229,7 @@ function renderGrid() {
         <div class="card-media">
           <span class="year-badge">${escapeHtml(s.year)}</span>
           <span class="value-badge">${formatValueRange(s.estimated_value_usd)}</span>
-          <img src="${escapeHtml(s.crop_image)}" alt="${escapeHtml(s.title)}" loading="lazy" />
+          <img src="${escapeHtml(assetUrl(s.crop_image))}" alt="${escapeHtml(s.title)}" loading="lazy" />
         </div>
         <div class="card-body">
           <div class="card-meta">${escapeHtml(s.country)} · ${escapeHtml(s.denomination)}</div>
@@ -255,7 +250,7 @@ function renderTable() {
     .map(
       (s, idx) => `
       <tr data-idx="${idx}" tabindex="0">
-        <td><img class="table-thumb" src="${escapeHtml(s.crop_image)}" alt="${escapeHtml(s.title)}" loading="lazy" /></td>
+        <td><img class="table-thumb" src="${escapeHtml(assetUrl(s.crop_image))}" alt="${escapeHtml(s.title)}" loading="lazy" /></td>
         <td class="mono">${escapeHtml(s.year)}</td>
         <td>${escapeHtml(s.country)}</td>
         <td>${escapeHtml(s.denomination)}</td>
@@ -268,74 +263,6 @@ function renderTable() {
         <td class="mono">${formatValueRange(s.estimated_value_usd)}</td>
       </tr>`
     )
-    .join("");
-}
-
-function getAllPages() {
-  if (!state.catalog?.albums) return [];
-  return state.catalog.albums.flatMap((album) =>
-    album.pages.map((page) => ({ ...page, albumName: album.name, albumId: album.id }))
-  );
-}
-
-function populateAlbumPages() {
-  const pages = getAllPages();
-  els.albumPageSelect.innerHTML = pages
-    .map(
-      (p, idx) =>
-        `<option value="${idx}">${escapeHtml(p.albumName)} · #${p.page_number} (${escapeHtml(p.album_page_label)})</option>`
-    )
-    .join("");
-}
-
-function renderAlbumPage(highlightId = null) {
-  const pages = getAllPages();
-  if (!pages.length) return;
-  const idx = Math.max(0, Math.min(pages.length - 1, state.activePageIndex));
-  state.activePageIndex = idx;
-  const page = pages[idx];
-
-  els.albumPageSelect.value = String(idx);
-  els.albumPrevPage.disabled = idx <= 0;
-  els.albumNextPage.disabled = idx >= pages.length - 1;
-
-  const displayImg = page.web_image || page.image;
-  if (els.albumPageImg.getAttribute("src") !== displayImg) {
-    els.albumPageImg.src = displayImg;
-  }
-
-  const filteredIds = new Set(state.filtered.map((s) => s.id));
-  const hotspotItems = [];
-  for (const s of state.catalog.stamps) {
-    if (s.source_page === page.image && s.bbox) {
-      hotspotItems.push({ stamp: s, bbox: s.bbox });
-    }
-    for (const copy of s.additional_copies || []) {
-      if (copy.source_page === page.image && copy.bbox) {
-        hotspotItems.push({ stamp: s, bbox: copy.bbox });
-      }
-    }
-  }
-
-  els.albumHotspots.innerHTML = hotspotItems
-    .map(({ stamp: s, bbox }) => {
-      const [x1, y1, x2, y2] = bbox;
-      const left = (x1 / page.width) * 100;
-      const top = (y1 / page.height) * 100;
-      const width = ((x2 - x1) / page.width) * 100;
-      const height = ((y2 - y1) / page.height) * 100;
-      const dimmed = !filteredIds.has(s.id) ? "dimmed" : "";
-      const highlighted = highlightId === s.id ? "highlighted" : "";
-      return `
-        <button
-          class="hotspot ${dimmed} ${highlighted}"
-          data-stamp-id="${escapeHtml(s.id)}"
-          style="left:${left}%; top:${top}%; width:${width}%; height:${height}%;"
-          aria-label="Inspect ${escapeHtml(s.title)}"
-        >
-          <span class="hotspot-label">${escapeHtml(s.year)} · ${escapeHtml(s.denomination)} — ${escapeHtml(s.title)}${(s.count || 1) > 1 ? ` (×${s.count})` : ""}</span>
-        </button>`;
-    })
     .join("");
 }
 
@@ -374,7 +301,7 @@ function openModalByStamp(stamp) {
   els.modalShare.href = getStampShareUrl(stamp.id);
 
   els.modalBreadcrumb.textContent = `${stamp.album} / ${stamp.album_page_label} / ${stamp.id}`;
-  els.modalImg.src = stamp.crop_image;
+  els.modalImg.src = assetUrl(stamp.crop_image);
   els.modalImg.alt = stamp.title;
   els.modalPosition.textContent = stamp.position;
   els.modalEyebrow.textContent = `${stamp.country} (${stamp.modern_country}) · ${stamp.year}`;
@@ -402,15 +329,6 @@ function openModalByStamp(stamp) {
   els.modalTags.innerHTML = (stamp.tags || [])
     .map((t) => `<button class="tag-pill" data-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`)
     .join("");
-
-  els.modalShowOnPage.onclick = () => {
-    closeModal();
-    const pages = getAllPages();
-    const pageIdx = pages.findIndex((p) => p.image === stamp.source_page);
-    if (pageIdx >= 0) state.activePageIndex = pageIdx;
-    setView("album");
-    renderAlbumPage(stamp.id);
-  };
 
   els.modalPrev.disabled = idx <= 0;
   els.modalNext.disabled = idx === -1 || idx >= state.filtered.length - 1;
@@ -511,28 +429,6 @@ function bindEvents() {
     btn.addEventListener("click", () => setView(btn.dataset.view));
   });
 
-  els.toggleBoxes.addEventListener("change", (e) => {
-    els.albumHotspots.classList.toggle("hotspots-hidden", !e.target.checked);
-  });
-
-  els.albumPageSelect.addEventListener("change", (e) => {
-    state.activePageIndex = Number(e.target.value);
-    renderAlbumPage();
-  });
-  els.albumPrevPage.addEventListener("click", () => {
-    if (state.activePageIndex > 0) {
-      state.activePageIndex -= 1;
-      renderAlbumPage();
-    }
-  });
-  els.albumNextPage.addEventListener("click", () => {
-    const pages = getAllPages();
-    if (state.activePageIndex < pages.length - 1) {
-      state.activePageIndex += 1;
-      renderAlbumPage();
-    }
-  });
-
   els.viewGrid.addEventListener("click", (e) => {
     const card = e.target.closest(".stamp-card");
     if (!card) return;
@@ -552,13 +448,6 @@ function bindEvents() {
     const row = e.target.closest("tr[data-idx]");
     if (!row) return;
     openModalByStamp(state.filtered[Number(row.dataset.idx)]);
-  });
-
-  els.albumHotspots.addEventListener("click", (e) => {
-    const spot = e.target.closest(".hotspot");
-    if (!spot) return;
-    const stamp = state.catalog.stamps.find((s) => s.id === spot.dataset.stampId);
-    if (stamp) openModalByStamp(stamp);
   });
 
   els.modalTags.addEventListener("click", (e) => {
@@ -603,12 +492,11 @@ function bindEvents() {
 async function init() {
   bindEvents();
   try {
-    const res = await fetch("data/catalog.json");
+    const res = await fetch("data/catalog.json", { cache: "no-cache" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     state.catalog = await res.json();
     els.title.textContent = state.catalog.collection_title || "Stamp Collection Catalog";
     populateFilters(state.catalog.stamps);
-    populateAlbumPages();
     updateStats(state.catalog.stamps);
     applyFilters();
 
