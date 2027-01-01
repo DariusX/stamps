@@ -8,6 +8,7 @@ const state = {
   tag: "",
   sort: "order",
   activeModalIndex: -1,
+  activeModalStampId: null,
   activePageIndex: 0,
   randomBag: [],
 };
@@ -57,6 +58,7 @@ const els = {
   modalClose: document.getElementById("modal-close"),
   surpriseBtn: document.getElementById("surprise-btn"),
   modalRandom: document.getElementById("modal-random"),
+  modalShare: document.getElementById("modal-share"),
 };
 
 function formatCurrency(num) {
@@ -139,7 +141,9 @@ function populateFilters(stamps) {
 }
 
 function updateStats(stamps) {
-  els.statCount.textContent = stamps.length;
+  const totalCopies = stamps.reduce((acc, s) => acc + (s.count || 1), 0);
+  els.statCount.textContent =
+    totalCopies > stamps.length ? `${stamps.length} (${totalCopies})` : String(stamps.length);
   if (!stamps.length) {
     els.statYears.textContent = "—";
     els.statCountries.textContent = "0";
@@ -152,8 +156,8 @@ function updateStats(stamps) {
   els.statYears.textContent = minY === maxY ? `${minY}` : `${minY}–${maxY}`;
   els.statCountries.textContent = new Set(stamps.map((s) => s.country)).size;
 
-  const minSum = stamps.reduce((acc, s) => acc + (s.estimated_value_usd?.min || 0), 0);
-  const maxSum = stamps.reduce((acc, s) => acc + (s.estimated_value_usd?.max || 0), 0);
+  const minSum = stamps.reduce((acc, s) => acc + (s.estimated_value_usd?.min || 0) * (s.count || 1), 0);
+  const maxSum = stamps.reduce((acc, s) => acc + (s.estimated_value_usd?.max || 0) * (s.count || 1), 0);
   els.statValue.textContent = `${formatCurrency(minSum)}–${formatCurrency(maxSum)}`;
 }
 
@@ -238,7 +242,7 @@ function renderGrid() {
           <p class="card-series">${escapeHtml(s.series)}</p>
           <div class="card-footer">
             <span class="mono">${escapeHtml(formatCatalogNumbers(s.catalog_numbers))}</span>
-            <span>${escapeHtml(s.condition)}</span>
+            <span>${escapeHtml(s.condition)}${(s.count || 1) > 1 ? ` · <strong class="count-pill">×${s.count}</strong>` : ""}</span>
           </div>
         </div>
       </article>`
@@ -260,7 +264,7 @@ function renderTable() {
           <span class="muted">${escapeHtml(s.series)}</span>
         </td>
         <td class="mono">${escapeHtml(formatCatalogNumbers(s.catalog_numbers))}</td>
-        <td>${escapeHtml(s.condition)}</td>
+        <td>${escapeHtml(s.condition)}${(s.count || 1) > 1 ? ` <span class="count-pill">×${s.count}</span>` : ""}</td>
         <td class="mono">${formatValueRange(s.estimated_value_usd)}</td>
       </tr>`
     )
@@ -301,11 +305,21 @@ function renderAlbumPage(highlightId = null) {
   }
 
   const filteredIds = new Set(state.filtered.map((s) => s.id));
-  const pageStamps = state.catalog.stamps.filter((s) => s.source_page === page.image);
+  const hotspotItems = [];
+  for (const s of state.catalog.stamps) {
+    if (s.source_page === page.image && s.bbox) {
+      hotspotItems.push({ stamp: s, bbox: s.bbox });
+    }
+    for (const copy of s.additional_copies || []) {
+      if (copy.source_page === page.image && copy.bbox) {
+        hotspotItems.push({ stamp: s, bbox: copy.bbox });
+      }
+    }
+  }
 
-  els.albumHotspots.innerHTML = pageStamps
-    .map((s) => {
-      const [x1, y1, x2, y2] = s.bbox;
+  els.albumHotspots.innerHTML = hotspotItems
+    .map(({ stamp: s, bbox }) => {
+      const [x1, y1, x2, y2] = bbox;
       const left = (x1 / page.width) * 100;
       const top = (y1 / page.height) * 100;
       const width = ((x2 - x1) / page.width) * 100;
@@ -319,15 +333,45 @@ function renderAlbumPage(highlightId = null) {
           style="left:${left}%; top:${top}%; width:${width}%; height:${height}%;"
           aria-label="Inspect ${escapeHtml(s.title)}"
         >
-          <span class="hotspot-label">${escapeHtml(s.year)} · ${escapeHtml(s.denomination)} — ${escapeHtml(s.title)}</span>
+          <span class="hotspot-label">${escapeHtml(s.year)} · ${escapeHtml(s.denomination)} — ${escapeHtml(s.title)}${(s.count || 1) > 1 ? ` (×${s.count})` : ""}</span>
         </button>`;
     })
     .join("");
 }
 
+function getStampShareUrl(stampId) {
+  const url = new URL(window.location.href);
+  url.hash = "";
+  url.searchParams.set("stamp", stampId);
+  return url.toString();
+}
+
+function syncUrlWithStamp(stampId) {
+  const url = new URL(window.location.href);
+  if (stampId) {
+    url.searchParams.set("stamp", stampId);
+  } else {
+    url.searchParams.delete("stamp");
+  }
+  history.replaceState(null, "", url.toString());
+}
+
+function getStampIdFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const fromQuery = params.get("stamp");
+  if (fromQuery) return fromQuery;
+  if (window.location.hash.startsWith("#stamp=")) {
+    return decodeURIComponent(window.location.hash.slice("#stamp=".length));
+  }
+  return null;
+}
+
 function openModalByStamp(stamp) {
   const idx = state.filtered.findIndex((s) => s.id === stamp.id);
   state.activeModalIndex = idx;
+  state.activeModalStampId = stamp.id;
+  syncUrlWithStamp(stamp.id);
+  els.modalShare.href = getStampShareUrl(stamp.id);
 
   els.modalBreadcrumb.textContent = `${stamp.album} / ${stamp.album_page_label} / ${stamp.id}`;
   els.modalImg.src = stamp.crop_image;
@@ -337,9 +381,11 @@ function openModalByStamp(stamp) {
   els.modalTitle.textContent = stamp.title;
   els.modalSeries.textContent = stamp.series;
 
+  const count = stamp.count || 1;
   els.modalChips.innerHTML = `
     <span class="chip chip-accent">${escapeHtml(stamp.denomination)}</span>
     <span class="chip">${escapeHtml(stamp.condition)}</span>
+    ${count > 1 ? `<span class="chip chip-count">Qty: ${count}</span>` : ""}
     <span class="chip chip-value">Est. ${formatValueRange(stamp.estimated_value_usd)}</span>
   `;
 
@@ -411,6 +457,8 @@ function openRandomStamp() {
 function closeModal() {
   els.modal.hidden = true;
   document.body.style.overflow = "";
+  state.activeModalStampId = null;
+  syncUrlWithStamp(null);
 }
 
 function setView(viewName) {
@@ -542,7 +590,7 @@ function bindEvents() {
   document.addEventListener("keydown", (e) => {
     if (els.modal.hidden) return;
     if (e.key === "Escape") closeModal();
-    else if (e.key === "r" || e.key === "R") {
+    else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "r" || e.key === "R")) {
       openRandomStamp();
     } else if (e.key === "ArrowLeft" && state.activeModalIndex > 0) {
       openModalByStamp(state.filtered[state.activeModalIndex - 1]);
@@ -563,6 +611,12 @@ async function init() {
     populateAlbumPages();
     updateStats(state.catalog.stamps);
     applyFilters();
+
+    const deepLinkId = getStampIdFromUrl();
+    if (deepLinkId) {
+      const target = state.catalog.stamps.find((s) => s.id === deepLinkId);
+      if (target) openModalByStamp(target);
+    }
   } catch (err) {
     els.resultsCount.textContent =
       "Could not load data/catalog.json. Run a local server (e.g. `python -m http.server 8000`) to view this page.";

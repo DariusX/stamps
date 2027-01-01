@@ -288,6 +288,15 @@ body {
   border-radius: 8px;
 }
 
+.btn-link-icon {
+  text-decoration: none;
+}
+
+.btn-link-icon:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .results-meta {
   font-size: 0.85rem;
   color: var(--ink-muted);
@@ -756,6 +765,17 @@ body {
 .chip-accent {
   background: var(--accent-soft);
   color: var(--accent);
+}
+
+.chip-count,
+.count-pill {
+  background: #e8eef5;
+  color: #1f4e79;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
 }
 
 .detail-specs {
